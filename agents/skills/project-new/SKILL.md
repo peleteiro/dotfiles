@@ -27,8 +27,10 @@ the copy-when table). Model repos to consult for structure:
    (UI? jobs? DB?) before you ask.
 2. **Type**: `workspace` (directory with several sibling git repos,
    biblebox style) or `single` (one repo — simple or pnpm monorepo).
-3. **Docs and commits language** (pt-BR or en) — applies to the whole
-   project and is recorded in the AGENTS.md.
+3. **Docs, screens and commits language** (pt-BR or en) — recorded in the
+   AGENTS.md. **Do not ask about the code language**: code is always
+   majority English (skill `project`), with domain terms kept in the
+   original when English does not communicate them (CPF, NF-e, Pix).
 4. **Stack**: default TypeScript (pnpm); everyday alternatives: Dart/
    Flutter, Go, Rust, Python (uv/ruff).
 5. **Formatter**: oxfmt + oxlint; **if there is Astro, Prettier** instead of
@@ -53,6 +55,7 @@ the copy-when table). Model repos to consult for structure:
 git init (branch main; working branches: feature/* fix/* hotfix/*)
 mise.toml            # toolchain (node, pnpm, go…) — versions, not tasks
 .config/mise/tasks/  # check, lint, test, prepare, doctor (file-based!)
+.config/bin/         # mr (= mise run) and small guards, on PATH via mise
 lefthook.yml         # pre-commit: lint staged; commit-msg: conventional
 .gitignore           # includes .tmp/ and mise.local.toml
 .tmp/                # the only place for agent scratch
@@ -60,6 +63,12 @@ lefthook.yml         # pre-commit: lint staged; commit-msg: conventional
 
 - Tasks follow the `new-task` skill; `prepare` **idempotent**; `doctor`
   validates the environment (companion of the `prep` skill).
+- With a database, add the `db:*` set — `db:new`, `db:migrate`, `db:drop`,
+  `db:reset` (= drop + migrate) — modelled on `~/Projects/biblebox`. The
+  destructive ones call a `require-local-db` guard **first** (a script in
+  `.config/bin/`) that aborts unless `DATABASE_URL` is localhost; see the
+  `db-migrate` template for why the guard must sit in `db:reset` too, and
+  not only in the `db:drop` it calls.
 - Node projects: `pnpm-workspace.yaml` if monorepo; **never** `scripts` in
   `package.json` (exception: `"prepare": "lefthook install"`).
 
@@ -76,6 +85,23 @@ Gotchas learned in practice:
 - When copying agent configs from a model repo, remember not every repo has
   all three (`.codex`/`.antigravity` may need another source) and strip
   `additionalDirectories`/DB URLs pointing at the model project.
+- Hooks (lefthook, `format.sh`) run in a **non-interactive shell without mise
+  activated**: prefix every command with `mise exec --` or the commit dies
+  with `pnpm: command not found`. A commit from an editor, a GUI or an agent
+  hits this; a commit from your own terminal does not.
+- Postgres 18+ wants the volume mounted at `/var/lib/postgresql`, not
+  `.../data` — the old path makes the container exit on boot.
+- Next 16 refuses TypeScript 7 ("does not provide the compiler API"). Either
+  pin the app to TS 5/6 or set `experimental.useTypeScriptCli: true` and keep
+  one TS version across the repo (preferred).
+- Next regenerates `next-env.d.ts` on every build with an `import` of
+  `.next/types/routes.d.ts`, which is gitignored — gitignore `next-env.d.ts`
+  too (`create-next-app` does), otherwise `mise run check` breaks on a fresh
+  clone.
+- Verify the guard-rails, don't assume them: run
+  `codex execpolicy check --rules .codex/rules/default.rules -- <cmd>` for
+  each denied command and diff the three deny lists against each other. The
+  three syntaxes drift.
 
 ## Step 2 — Agents layer (single source + mirrors)
 
