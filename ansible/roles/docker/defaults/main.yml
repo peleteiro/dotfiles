@@ -25,3 +25,9 @@ colima_network_preferred_route: false
 # limitation) — jobs needing Metal/VideoToolbox must run on the host, outside the container.
 colima_rosetta: false
 colima_nested_virtualization: false
+
+# Watchdog: brew services only runs `colima start` at load (RunAtLoad). If the VM dies
+# afterwards (crash, host memory pressure/jetsam), nothing brings it back — brew shows
+# "started" while `docker` can't connect. A StartInterval LaunchAgent re-checks the VM
+# every N seconds and restarts it. Interval in seconds.
+colima_watchdog_interval: 300

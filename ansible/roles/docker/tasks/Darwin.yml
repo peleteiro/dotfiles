@@ -119,6 +119,39 @@
       register: _brew_services
       changed_when: "'Successfully started' in _brew_services.stdout"
 
+    # ── Watchdog: recover the VM if it dies mid-session ─────────────────────────
+    # brew services only runs `colima start` at load (RunAtLoad); a VM that crashes
+    # afterwards stays down (brew shows "started", but `docker` can't connect). This
+    # StartInterval agent re-checks every {{ colima_watchdog_interval }}s and restarts it.
+    - name: Ensure ~/.local/bin exists (watchdog script)
+      ansible.builtin.file:
+        path: "{{ ansible_facts['env']['HOME'] }}/.local/bin"
+        state: directory
+        mode: "0755"
+
+    - name: Install Colima watchdog script
+      ansible.builtin.template:
+        src: colima-watchdog.sh.j2
+        dest: "{{ ansible_facts['env']['HOME'] }}/.local/bin/colima-watchdog.sh"
+        mode: "0755"
+
+    - name: Install Colima watchdog LaunchAgent
+      ansible.builtin.template:
+        src: net.peleteiro.colima-watchdog.plist.j2
+        dest: "{{ ansible_facts['env']['HOME'] }}/Library/LaunchAgents/net.peleteiro.colima-watchdog.plist"
+        mode: "0644"
+      register: _colima_watchdog_plist
+
+    # bootout+bootstrap reloads the agent so plist/script changes take effect. bootout is
+    # tolerated if not loaded (|| true); bootstrap (re)registers it under the GUI domain.
+    - name: (Re)load Colima watchdog agent when the plist changes
+      ansible.builtin.command:
+        cmd: >-
+          bash -lc 'launchctl bootout gui/{{ ansible_facts['user_uid'] }}/net.peleteiro.colima-watchdog 2>/dev/null;
+          launchctl bootstrap gui/{{ ansible_facts['user_uid'] }} {{ ansible_facts['env']['HOME'] }}/Library/LaunchAgents/net.peleteiro.colima-watchdog.plist'
+      when: _colima_watchdog_plist.changed
+      changed_when: true
+
     # Handlers would only run at the end of the play; we force them here so the check
     # below already tests the VM with the final config (specs/network applied).
     - name: Apply pending Colima restart before verifying

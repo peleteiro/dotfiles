@@ -77,10 +77,15 @@ cd ansible && ansible-playbook macmini.yml --check -K
 | `prepare`         | Todas    | Instala as ferramentas base pros scripts: **bash** (macOS traz 3.2), **curl** e **rust CLI** (`rg`, `fd`, `sd`, `bat`). Dispatch por SO (Homebrew no macOS, apt no Linux). |
 | `macos-autologin` | macmini  | Habilita o **auto-login** do usuário no boot (`autoLoginUser` + `/etc/kcpassword`), pré-requisito pro Colima subir headless sem ninguém logar. |
 | `macos-nosleep`   | macmini  | **Nunca dormir** (`pmset -a sleep 0` + disksleep/powernap/womp), pra o servidor ficar sempre ligado e acessível por SSH. |
-| `docker`          | macmini  | Docker **headless via Colima** (Docker Desktop precisa de GUI): instala/atualiza `colima`+`docker` via Homebrew, cria a VM, habilita autostart no boot (LaunchAgent) e valida `docker info`. **Remove o Docker Desktop** se presente. Dispatch por SO (`tasks/Darwin.yml`; `Debian.yml` quando o HA precisar). |
+| `docker`          | macmini  | Docker **headless via Colima** (Docker Desktop precisa de GUI): instala/atualiza `colima`+`docker` via Homebrew, cria a VM, habilita autostart no boot (LaunchAgent), instala um **watchdog** (LaunchAgent `StartInterval`) que ressuscita a VM se ela morrer, e valida `docker info`. **Remove o Docker Desktop** se presente. Dispatch por SO (`tasks/Darwin.yml`; `Debian.yml` quando o HA precisar). |
 
 > **Docker headless:** o par `macos-autologin` + `docker` faz o Colima subir sozinho a cada
 > reboot (auto-login → LaunchAgent → `colima start`), sem login manual. Exige FileVault off.
+>
+> **Watchdog:** o `brew services` só roda `colima start` no boot (RunAtLoad); se a VM cair
+> depois (crash, pressão de memória/jetsam), ela ficava morta indefinidamente. O watchdog
+> `net.peleteiro.colima-watchdog` checa a cada `colima_watchdog_interval`s (default 300) e
+> faz `colima status || colima start`. Log em `~/Library/Logs/colima-watchdog.log`.
 
 > **Ordem com o dotfiles:** rode o Ansible **depois** do `./dotfiles`. O dotfiles
 > reescreve o `~/.ssh/config` inteiro; o bloco de override é reaplicado a cada run do

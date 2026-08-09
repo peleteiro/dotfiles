@@ -1,0 +1,33 @@
+#!/bin/bash
+# Managed by Ansible (dotfiles: roles/docker). Keeps the Colima VM actually usable.
+#
+# brew services (homebrew.mxcl.colima) runs `colima start` only at load (RunAtLoad);
+# if the VM dies afterwards nothing brings it back. Loaded as a StartInterval
+# LaunchAgent (net.peleteiro.colima-watchdog).
+#
+# The health signal is `docker info`, NOT `colima status`: a VM can die leaving the
+# state file saying "Running" (observed 2026-07: `colima list` = Running, `colima start`
+# = "already running, ignoring", while the docker socket was dead). Only a forced
+# stop clears that, so recovery is `colima stop --force` + `colima start`.
+export PATH="{{ _brew_prefix }}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
+
+docker info >/dev/null 2>&1 && exit 0
+
+log "docker unreachable -> recovering colima"
+
+# Free disk is the usual killer: a full data volume takes the VM down and makes the
+# restart pointless. Warn loudly (the backup job prunes its own cache).
+avail_pct=$(df /System/Volumes/Data | awk 'NR==2 {gsub("%","",$5); print 100-$5}')
+[ "${avail_pct:-100}" -lt 5 ] && log "WARNING: less than 5% free disk — colima will likely fail to start"
+
+# Clears a stale "Running" state; harmless when genuinely stopped.
+colima stop --force >/dev/null 2>&1 || true
+colima start || log "colima start FAILED"
+
+if docker info >/dev/null 2>&1; then
+  log "colima recovered"
+else
+  log "colima STILL unreachable after restart"
+fi
