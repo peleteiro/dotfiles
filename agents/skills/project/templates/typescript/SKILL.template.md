@@ -77,6 +77,9 @@ Barrel = file that only re-exports (`index.ts`, `types.ts`) — no logic.
 
 ## Naming and files
 
+- **English** — identifiers, files, types, columns and log messages, even
+  in a pt-BR product. Domain terms that English does not communicate stay
+  in the original (`cpf`, `nfeKey`, `pix`). See the `project` skill.
 - kebab-case for general files; CamelCase for the main React component.
 - No pseudo-extensions: `protocol.ts`, not `protocol-service.ts`.
 - **Single-screen rule**: files between 50 and 350 lines; past 400,

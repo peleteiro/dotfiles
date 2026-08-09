@@ -11,7 +11,24 @@ disable-model-invocation: true
 Companion of `/project-new`: applies to an **existing** project what has
 evolved in the templates
 (`~/Projects/dotfiles/agents/skills/project/templates/`) and in the scaffold
-standard. For a report without changes, use `/project-doctor`. Never overwrites blindly — the project may
+standard. For a report without changes, use `/project-doctor`.
+
+## Approval boundary — never change anything serious without asking
+
+Apply directly (additive/mechanical, easily reverted):
+
+- Copying missing skills; updating skill text; renaming rule files to the
+  current standard; adding `.tmp/` to `.gitignore`.
+
+**Ask first** (present the batch and wait for approval):
+
+- Git hooks (lefthook) — they change the commit/push flow.
+- `mise.toml` (tools, versions, env) and any build/CI config.
+- The three agent configs (`.claude`/`.codex`/`.antigravity`) beyond what
+  a skill copy requires.
+- AGENTS.md content changes (conventions wording).
+- New tasks that run automatically anywhere (hooks, CI).
+- Anything whose rollback is not a trivial `git checkout`. Never overwrites blindly — the project may
 have deliberate adaptations.
 
 ## 1. Skills inventory and diff
@@ -59,9 +76,9 @@ commits without gitmoji, docs in English) via history/docs:
   ("commits without emoji", "docs in English") so no agent "fixes" it to
   the wrong standard later.
 - Standing-legacy stacks get the same treatment: shadcn on **Radix**
-  (`@radix-ui/*` in package.json — current standard is Base UI) or Inngest
-  instead of Hatchet → record as standing legacy in the project's
-  AGENTS.md; **never migrate on your own**.
+  (`@radix-ui/*` in package.json — current standard is Base UI) or a legacy
+  job engine instead of Hatchet → record as standing legacy in the
+  project's AGENTS.md; **never migrate on your own**.
 - If it is an accident/inconsistency, align it to the personal standard and
   note it.
 - When in doubt, ask the user — never rewrite an established convention on

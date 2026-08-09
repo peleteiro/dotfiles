@@ -29,7 +29,7 @@ deciding to update.
      `includeCoAuthoredBy: false`.
 3. **Convention divergences** — commit style (gitmoji or not), docs
    language, standing-legacy stacks (shadcn on Radix — `@radix-ui/*` in
-   package.json; Inngest instead of Hatchet): are they explicit in the
+   package.json; a legacy job engine instead of Hatchet): are they explicit in the
    project's AGENTS.md or implicit (risk of an agent "fixing" or
    "migrating" them wrongly)?
 4. **Security** — `gitleaks` (or the repo's check) for versioned secrets;

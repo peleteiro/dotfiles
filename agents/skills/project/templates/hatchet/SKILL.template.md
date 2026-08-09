@@ -69,8 +69,7 @@ export const TaskPayloadSchemas: Record<TaskName, z.ZodType> = {
 }
 ```
 
-**Payload design** (what made Inngest events work well applies equally
-here):
+**Payload design**:
 
 1. **Self-sufficient** — include everything the consumer needs (main IDs +
    context), without forcing an unnecessary round-trip to the database.
@@ -165,8 +164,7 @@ Hatchet's retry unit is the **task**. When a job has multiple steps with
 independent side effects, do **not** pile everything into one `fn` — split it:
 
 - **DAG (`hatchet.workflow` + tasks with `parents`)** — chained steps, each
-  with its own retry; one step's output feeds the next. It is the
-  equivalent of Inngest's `step.run`.
+  with its own retry; one step's output feeds the next.
 - **Durable task (sleep/event wait)** — for "sleep 24h and continue" or
   "wait for human approval with a timeout", use the SDK's durable variant
   (`ctx.sleepFor(...)`, event wait with timeout). **Always set a timeout
@@ -199,7 +197,7 @@ Rules inherited from the durable model (they apply to any engine):
 concurrency: {expression: 'input.tenantId', maxRuns: 1}
 ```
 
-Hatchet **does not have** native debounce or batching like Inngest: debounce
+Hatchet **does not have** native debounce or batching: debounce
 is approximated with keyed concurrency + cancellation of the previous run;
 batching is solved with a sweep cron that processes the backlog.
 
@@ -264,6 +262,4 @@ retry).
 
 ---
 
-_Concepts of durable execution, flow control and event design adapted from
-the `inngest-*` skills (github.com/inngest/inngest-skills, Apache-2.0) for
-Hatchet; API examples taken from real production use._
+_API examples taken from real production use._

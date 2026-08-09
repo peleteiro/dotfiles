@@ -11,9 +11,14 @@ Global skill — if the repo has its own `docs` skill, it wins.
 ## Language
 
 The documentation language is **chosen at project start** (and also applies
-to commits — skill `commit`). Follow what the repo already uses; in a new
-project, the choice is recorded in AGENTS.md (skill `new-project`). Do not
-force Portuguese or English.
+to screens and commits — skill `commit`). Follow what the repo already uses;
+in a new project, the choice is recorded in AGENTS.md (skill `new-project`).
+Do not force Portuguese or English.
+
+This choice covers **prose only**. Code — identifiers, columns, job names,
+log messages, code comments — is always majority English, in every project;
+only domain terms that English does not communicate (CPF, NF-e, Pix) stay in
+the original language.
 
 ## Diagrams: Mermaid, never ASCII art
 

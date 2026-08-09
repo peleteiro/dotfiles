@@ -62,7 +62,7 @@ If the user asks for one of these, confirm before executing.
   `undefined` over `null`; `es-toolkit`, never lodash.
 - **Errors**: Result pattern (`{ok, data, error}`) for the predictable;
   `throw` only for the unexpected; Zod validation at the edge.
-- **Asynchronous jobs**: self-hosted Hatchet (Inngest is legacy).
+- **Asynchronous jobs**: self-hosted Hatchet.
 - **Infra**: OpenTofu for cloud, Ansible for bare metal/VPS; `sysadmin`
   standard (repo in a workspace, folder in a monorepo).
 - **Observability**: zero `console.log`; structured logger always.
