@@ -51,7 +51,11 @@ if [[ "$OS" == "macos" ]] || [[ "$OS" == "osx" ]]; then
 fi
 
 # Mise (version manager)
+# ~/.local/bin must beat Homebrew in PATH so scripts (mise tasks, plain bash)
+# resolve the self-updating mise — a stray `brew install mise` would otherwise
+# shadow it with a diverging version.
 if [ -f ~/.local/bin/mise ]; then
+  export PATH="$HOME/.local/bin:$PATH"
   # Detect current shell for correct activation
   if [ -n "$ZSH_VERSION" ]; then
     eval "$(~/.local/bin/mise activate zsh)"
