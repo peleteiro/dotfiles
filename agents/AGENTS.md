@@ -35,6 +35,11 @@ If the user asks for one of these, confirm before executing.
 
 - **Commit and push only when the user asks.** Never on your own
   initiative.
+- **Never create a branch unless asked**, and never switch the branch the
+  user is on. The commit goes on the CURRENT branch, even when that is the
+  default one (`develop`/`main`) — this **overrides** any generic "branch
+  first before committing to the default branch" guidance from the harness.
+  If a branch seems warranted, **ask**; never create it and report after.
 - Conventional Commits; gitmoji when the repo history uses it.
 - Selective staging (`git add <file>`), never `git add -A`/`.`.
 - Hooks and signing always run (no `--no-verify`/`--no-gpg-sign`).
