@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `ssh-key-sync` utility: copies the SSH key from 1Password to
+  `~/.ssh/id_ed25519` so SSH auth and commit signing work without the
+  1Password agent; the SSH config, shell config and `apply-files` switch to
+  the key file while it exists
 - Global AI agent collection in `agents/`: meta-skills (`project`,
   `project-new`, `project-update`, `project-doctor`, `new-skill`,
   `security-check`) with 21 per-project skill templates living inside the

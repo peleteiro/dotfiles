@@ -161,11 +161,25 @@ find "$DIR/home" -maxdepth 1 -type d -name ".*" -print0 | while IFS= read -r -d 
   fi
 done
 
-# Enable git commit/tag signing only if an SSH agent is reachable.
+# Enable git commit/tag signing only if something can produce the signature.
 # The signingkey itself is hardcoded in .gitconfig-base (it's a public key);
 # what's conditional is whether `git commit` is required to sign at all.
 echo "  Configuring commit signing..."
-if command -v ssh-add > /dev/null 2>&1 && ssh-add -L > /dev/null 2>&1; then
+if [ -f "$HOME/.ssh/id_ed25519" ] && [ -f "$HOME/.ssh/id_ed25519.pub" ]; then
+  # Key file installed by ssh-key-sync: sign with it, no agent involved.
+  # The inline `key::` signingkey from .gitconfig-base only works via an agent.
+  {
+    echo ""
+    echo "# Activated by apply-files because ~/.ssh/id_ed25519 exists (ssh-key-sync)"
+    echo "[user]"
+    echo "  signingkey = $HOME/.ssh/id_ed25519.pub"
+    echo "[commit]"
+    echo "  gpgsign = true"
+    echo "[tag]"
+    echo "  gpgsign = true"
+  } >> "$HOME/.gitconfig"
+  echo "    → Commit signing enabled (local key file)"
+elif command -v ssh-add > /dev/null 2>&1 && ssh-add -L > /dev/null 2>&1; then
   {
     echo ""
     echo "# Activated by apply-files because an SSH agent is reachable"
@@ -177,7 +191,8 @@ if command -v ssh-add > /dev/null 2>&1 && ssh-add -L > /dev/null 2>&1; then
   echo "    → Commit signing enabled (SSH agent detected)"
 else
   echo "    ⚠ No SSH agent detected; commit signing left disabled."
-  echo "      Install/start 1Password Desktop (or any ssh-agent), then re-apply."
+  echo "      Install/start 1Password Desktop (or any ssh-agent) and re-apply,"
+  echo "      or run ssh-key-sync to install the key as a local file."
 fi
 
 echo "✅ Dotfiles copied successfully!"

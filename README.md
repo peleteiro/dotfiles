@@ -279,6 +279,7 @@ The `.gitconfig` is automatically assembled based on your environment:
 - **zellij** - Terminal multiplexer configuration (`~/.config/zellij/config.kdl`)
 - **SSH** - OS-specific SSH config; 1Password agent socket exported via `$SSH_AUTH_SOCK`
 - **Commit signing** - SSH-key based via 1Password agent (see [docs/secrets.md](./docs/secrets.md))
+- **`ssh-key-sync`** - Optional: copies the SSH key from 1Password to `~/.ssh/id_ed25519` so SSH and commit signing work without the 1Password agent (`ssh-key-sync --remove` reverts)
 
 ---
 

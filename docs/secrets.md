@@ -1,9 +1,14 @@
 # Secrets & 1Password
 
 Everything that involves a private key — SSH authentication to remotes, git
-commit signing — flows through 1Password. There is no local `~/.ssh/id_*`
-private key, no GPG keyring, no `gpg-agent`. The 1Password app holds the
-keys and answers signing/auth requests through its SSH agent socket.
+commit signing — flows through 1Password. By default there is no local
+`~/.ssh/id_*` private key, no GPG keyring, no `gpg-agent`. The 1Password app
+holds the keys and answers signing/auth requests through its SSH agent socket.
+
+A machine that must work without the 1Password agent (headless, remote
+sessions, unattended jobs) can opt out with
+[`ssh-key-sync`](#working-without-the-1password-agent-ssh-key-sync), which
+copies the key from 1Password into `~/.ssh/`.
 
 This document explains the moving parts and how to recover when something
 breaks.
@@ -15,6 +20,7 @@ breaks.
 | **1Password Desktop** | Hosts the SSH agent socket. Required for auth/signing to work. | `apply-install` (GUI environments only on Linux; always present on macOS) |
 | **1Password CLI** (`op`) | Read items from the command line (`my-key`, scripts). | `apply-install` (always — works without GUI) |
 | **`my-key`** | Fetches the SSH key (public or private) from 1Password via `op`. | Copied to `~/.bin/` by `apply-files`. See [`utilities.md`](./utilities.md#my-key--read-ssh-key-from-1password). |
+| **`ssh-key-sync`** | Copies the SSH key from 1Password to `~/.ssh/id_ed25519` so the machine works without the agent. | Copied to `~/.bin/` by `apply-files`. See [below](#working-without-the-1password-agent-ssh-key-sync). |
 | **SSH key (1Password item)** | Used for both SSH auth and git signing. Item ID exported as `OP_SSH_KEY_ID`. | Created manually in 1Password. |
 
 ## How the SSH agent integration works
@@ -34,10 +40,11 @@ socket; 1Password pops a confirmation dialog; the operation completes.
 
 ## SSH authentication
 
-There is **no** private key in `~/.ssh/`. The `~/.ssh/config` references
-`IdentityAgent` (path replaced by `apply-files` at copy time to handle the
-macOS Group Container with spaces), so OpenSSH knows to always go through the
-1Password agent.
+By default there is **no** private key in `~/.ssh/`. The `~/.ssh/config`
+references `IdentityAgent` (path replaced by `apply-files` at copy time to
+handle the macOS Group Container with spaces), so OpenSSH goes through the
+1Password agent — unless `ssh-key-sync` installed a local key file (next
+section).
 
 Verify it is working:
 
@@ -46,6 +53,40 @@ echo $SSH_AUTH_SOCK     # Should point at the 1Password socket
 ssh-add -L              # Should list your public key(s) — no prompt
 ssh -T git@github.com   # Should authenticate without password
 ```
+
+## Working without the 1Password agent (`ssh-key-sync`)
+
+```bash
+ssh-key-sync            # copy the key from 1Password to ~/.ssh/id_ed25519(.pub)
+ssh-key-sync --remove   # delete the local copy and go back to the agent
+```
+
+`ssh-key-sync` needs `op` signed in **once**, to read the item in
+`OP_SSH_KEY_ID`. After that the machine no longer needs 1Password for SSH or
+for commit signing. Run it again after rotating the key in 1Password: it
+replaces the local copy and prints the old and new fingerprints.
+
+The key file is the switch — nothing else has to be toggled:
+
+| While `~/.ssh/id_ed25519` exists | Where |
+|---|---|
+| `ssh` uses the file and ignores the agent (`IdentityAgent none`, `IdentitiesOnly yes`) | `Match exec` block at the top of [`home/.ssh/config-*`](../home/.ssh/) |
+| New shells stop exporting the 1Password socket as `SSH_AUTH_SOCK` | [`home/.shared_shell_config-*`](../home/) |
+| git signs with the file: `user.signingkey = ~/.ssh/id_ed25519.pub`, `commit.gpgsign` / `tag.gpgsign` on | set by `ssh-key-sync`, re-applied by `apply-files` |
+
+Open a new shell after running it: a shell that still has the 1Password socket
+in `SSH_AUTH_SOCK` keeps signing through the agent.
+
+Trade-off: the private key sits on disk **unencrypted** (mode `0600`), instead
+of behind 1Password's approval prompt. Use it on machines where that is
+acceptable. `--remove` deletes both files and points `user.signingkey` back at
+the inline `key::` public key, so signing returns to the agent.
+
+`ssh-key-sync` owns `~/.ssh/id_ed25519`: a different key already at that path
+is replaced.
+
+The [`ssh-keys` Ansible role](../ansible/README.md) does the same for remote
+machines, reading the key on the controller.
 
 ## Git commit signing (SSH-based)
 
@@ -67,17 +108,20 @@ instead of reading from a file. The public key is, well, public — versioning
 it in the repository is safe.
 
 **`commit.gpgsign` is intentionally NOT set in `.gitconfig-base`.** Instead,
-`apply-files` appends it to `~/.gitconfig` only when an SSH agent is reachable:
+`apply-files` appends it to `~/.gitconfig` only when something can produce the
+signature — the local key file from `ssh-key-sync`, or a reachable SSH agent:
 
 ```bash
-if ssh-add -L > /dev/null 2>&1; then
+if [ -f ~/.ssh/id_ed25519 ] && [ -f ~/.ssh/id_ed25519.pub ]; then
+  # …append [user] signingkey = ~/.ssh/id_ed25519.pub, plus gpgsign = true
+elif ssh-add -L > /dev/null 2>&1; then
   # …append [commit] gpgsign = true and [tag] gpgsign = true
 fi
 ```
 
-This means cloning the dotfiles on a headless server (no 1Password Desktop)
-leaves `git commit` working — it just doesn't sign. On GUI machines with
-1Password running, signing is enabled automatically.
+This means cloning the dotfiles on a headless server (no 1Password Desktop,
+no local key) leaves `git commit` working — it just doesn't sign. On GUI
+machines with 1Password running, signing is enabled automatically.
 
 ### Signing flow
 
@@ -160,6 +204,7 @@ commit-signing activation in `apply-files`) will work.
    if the item ID changed.
 3. Replace the inline pubkey in [`.gitconfig-base`](../home/.gitconfig-base).
 4. Run `./dotfiles apply:files`.
+   On machines that use a local key file, also run `ssh-key-sync`.
 5. Add the new pubkey to GitHub (both auth + signing roles) and any other
    remotes.
 6. Remove the old key from GitHub once you have confirmed signing works.

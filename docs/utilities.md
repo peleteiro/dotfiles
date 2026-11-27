@@ -54,8 +54,18 @@ from the environment (set in [`.shared_shell_config-{linux,macos}`](../home/)).
 If `op` returns no `public key` field, the public key is derived from the
 private key via `ssh-keygen -y`.
 
-Also used by `apply-files` to write the public key to `~/.ssh/id_signing.pub`
-for git commit/tag signing — see [`git.md`](./git.md).
+### `ssh-key-sync` — Use the 1Password SSH key without the agent
+
+```bash
+ssh-key-sync            # copy the key from 1Password to ~/.ssh/id_ed25519(.pub)
+ssh-key-sync --remove   # delete the local copy, back to the 1Password agent
+```
+
+Reads the SSH Key item in `OP_SSH_KEY_ID` (needs `op` signed in and `jq`),
+checks that the private key matches the public key, and installs both with
+the right permissions. While the file exists, `ssh` and git signing use it
+instead of the 1Password agent. Re-run it after rotating the key. Details and
+trade-offs in [`secrets.md`](./secrets.md#working-without-the-1password-agent-ssh-key-sync).
 
 ## Installed CLI tools
 

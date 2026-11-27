@@ -1,0 +1,108 @@
+#!/bin/bash
+# Copy the SSH key from 1Password into ~/.ssh so SSH auth and git signing
+# work without the 1Password agent. Re-run it to pick up a rotated key.
+# Usage: ssh-key-sync [--remove]
+#
+# The key file is the switch: while ~/.ssh/id_ed25519 exists, ~/.ssh/config
+# and the shell config skip the 1Password agent. --remove switches back.
+
+set -euo pipefail
+
+KEY_FILE="$HOME/.ssh/id_ed25519"
+PUB_FILE="$KEY_FILE.pub"
+
+fail() {
+  echo "Error: $1" >&2
+  exit 1
+}
+
+fingerprint() {
+  ssh-keygen -lf "$1" | cut -d' ' -f2
+}
+
+remove_key() {
+  if [ ! -f "$KEY_FILE" ] && [ ! -f "$PUB_FILE" ]; then
+    echo "No local key at $KEY_FILE - nothing to remove."
+    return
+  fi
+
+  # Point git signing back at the agent before the public key disappears.
+  if [ -f "$PUB_FILE" ] && command -v git > /dev/null 2>&1; then
+    read -r key_type key_body _ < "$PUB_FILE"
+    git config --global user.signingkey "key::$key_type $key_body"
+  fi
+
+  rm -f "$KEY_FILE" "$PUB_FILE"
+  echo "Removed $KEY_FILE and $PUB_FILE."
+  echo "SSH and git signing go through the 1Password agent again (open a new shell)."
+}
+
+sync_key() {
+  [ -n "${OP_SSH_KEY_ID:-}" ] || fail "OP_SSH_KEY_ID not set"
+  for tool in op jq ssh-keygen; do
+    command -v "$tool" > /dev/null 2>&1 || fail "$tool not found"
+  done
+
+  local item_json private_key public_key
+  item_json=$(op item get "$OP_SSH_KEY_ID" --format json --reveal) \
+    || fail "could not read item $OP_SSH_KEY_ID from 1Password (try: op signin)"
+  private_key=$(jq -r '.fields[] | select(.id == "private_key") | .ssh_formats.openssh.value // empty' <<< "$item_json")
+  public_key=$(jq -r '.fields[] | select(.id == "public_key") | .value // empty' <<< "$item_json")
+  unset item_json
+
+  [[ "$private_key" == "-----BEGIN OPENSSH PRIVATE KEY-----"* ]] \
+    || fail "item $OP_SSH_KEY_ID has no OpenSSH private key (is it an SSH Key item?)"
+  [[ "$public_key" == ssh-* ]] || fail "item $OP_SSH_KEY_ID has no public key"
+
+  mkdir -p "$HOME/.ssh"
+  chmod 700 "$HOME/.ssh"
+
+  # Stage in ~/.ssh (mktemp creates it 0600) so the final mv is atomic.
+  local tmp
+  tmp=$(mktemp "$HOME/.ssh/.ssh-key-sync.XXXXXX")
+  # shellcheck disable=SC2064 # expand $tmp now: it is local to this function
+  trap "rm -f '$tmp'" EXIT
+  printf '%s\n' "$private_key" > "$tmp"
+  unset private_key
+
+  # The private key must be readable and match the public key 1Password reports.
+  local derived d_type d_body p_type p_body
+  derived=$(ssh-keygen -y -f "$tmp" 2> /dev/null) || fail "1Password returned an unreadable private key"
+  read -r d_type d_body _ <<< "$derived"
+  read -r p_type p_body _ <<< "$public_key"
+  [ "$d_type $d_body" = "$p_type $p_body" ] || fail "private and public key from 1Password do not match"
+
+  local action="Installed"
+  if [ -f "$KEY_FILE" ]; then
+    if cmp -s "$tmp" "$KEY_FILE"; then
+      action="Already up to date:"
+    else
+      action="Replaced $(fingerprint "$KEY_FILE") with"
+    fi
+  fi
+
+  mv -f "$tmp" "$KEY_FILE"
+  chmod 600 "$KEY_FILE"
+  printf '%s\n' "$public_key" > "$PUB_FILE"
+  chmod 644 "$PUB_FILE"
+
+  # Sign with the key file: the inline `key::` form only works through an agent.
+  if command -v git > /dev/null 2>&1; then
+    git config --global gpg.format ssh
+    git config --global user.signingkey "$PUB_FILE"
+    git config --global commit.gpgsign true
+    git config --global tag.gpgsign true
+  fi
+
+  echo "$action $(fingerprint "$PUB_FILE") -> $KEY_FILE"
+  echo "SSH and git signing now use the key file; open a new shell to drop the 1Password agent."
+}
+
+case "${1:-}" in
+  "") sync_key ;;
+  --remove) remove_key ;;
+  *)
+    echo "Usage: ssh-key-sync [--remove]" >&2
+    exit 1
+    ;;
+esac

@@ -3,14 +3,15 @@
 # Add pip locals to path
 export PATH=~/.local/bin:$PATH
 
-# 1Password SSH Agent integration
+# 1Password SSH Agent integration, unless `ssh-key-sync` installed the key as
+# a local file (then SSH and git signing use the file, not the agent)
 OP_SSH_SOCK="$HOME/.1password/agent.sock"
 
-if [ -S "$OP_SSH_SOCK" ]; then
+if [ -S "$OP_SSH_SOCK" ] && [ ! -f "$HOME/.ssh/id_ed25519" ]; then
   export SSH_AUTH_SOCK="$OP_SSH_SOCK"
 fi
 
-# 1Password SSH key ID (used by my-key and by apply-files for git commit signing)
+# 1Password SSH key ID (used by my-key and ssh-key-sync)
 if command -v op > /dev/null; then
   export OP_SSH_KEY_ID="${OP_SSH_KEY_ID:-rlrevu2grubcpjfha6eshu5m6m}"
 fi

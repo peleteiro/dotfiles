@@ -49,6 +49,8 @@
 # `commit.gpgsign` / `tag.gpgsign` are NOT enabled here — apply-files turns them on
 # only when an SSH agent that responds is detected, so clones on headless boxes
 # without 1Password Desktop still allow `git commit` to succeed.
+# With a local key file (ssh-key-sync), apply-files overrides `signingkey` with
+# ~/.ssh/id_ed25519.pub: the inline `key::` form below only works via an agent.
 [gpg]
   format = ssh
 [user]
